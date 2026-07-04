@@ -132,18 +132,3 @@ export function getPopoverWindow(): BrowserWindow | null {
 export function getFullWindow(): BrowserWindow | null {
   return fullWindow;
 }
-
-export function setFullWindowSize(width: number, height: number): void {
-  if (!fullWindow || fullWindow.isDestroyed()) return;
-
-  fullWindow.setResizable(width !== 380);
-  fullWindow.setMinimumSize(380, 480);
-
-  if (width === 380) {
-    fullWindow.setMaximumSize(380, 9999);
-  } else {
-    fullWindow.setMaximumSize(9999, 9999);
-  }
-
-  fullWindow.setContentSize(width, height);
-}

@@ -17,11 +17,6 @@ import { IPC } from '@shared/ipc-channels';
 import type {
   EditorTarget,
   GitRepo,
-  MergeOptions,
-  PushOptions,
-  UpdateOptions,
-  StashCreateOptions,
-  StashApplyOptions,
   WorktreeCreateOptions,
   WorktreeRemoveOptions,
   WorktreeCommitOptions,
@@ -74,46 +69,6 @@ export function registerGitIpc(): void {
 
   ipcMain.handle(IPC.GIT_COMMIT_WORKTREE, async (_e, opts: WorktreeCommitOptions) => {
     return gitService.commitWorktree(opts);
-  });
-
-  ipcMain.handle(IPC.GIT_CHECKOUT_BRANCH, async (_e, repoPath: string, branch: string) => {
-    return gitService.checkoutBranch(repoPath, branch);
-  });
-
-  ipcMain.handle(IPC.GIT_CREATE_BRANCH, async (_e, repoPath: string, name: string, startPoint?: string) => {
-    return gitService.createBranch(repoPath, name, startPoint);
-  });
-
-  ipcMain.handle(IPC.GIT_DELETE_BRANCH, async (_e, repoPath: string, branch: string, force?: boolean) => {
-    return gitService.deleteBranch(repoPath, branch, force);
-  });
-
-  ipcMain.handle(IPC.GIT_MERGE, async (_e, opts: MergeOptions) => {
-    return gitService.merge(opts);
-  });
-
-  ipcMain.handle(IPC.GIT_PUSH, async (_e, opts: PushOptions) => {
-    return gitService.push(opts);
-  });
-
-  ipcMain.handle(IPC.GIT_FETCH, async (_e, repoPath: string, remote?: string) => {
-    return gitService.fetch(repoPath, remote);
-  });
-
-  ipcMain.handle(IPC.GIT_PULL, async (_e, opts: UpdateOptions) => {
-    return gitService.pull(opts);
-  });
-
-  ipcMain.handle(IPC.GIT_STASH_CREATE, async (_e, opts: StashCreateOptions) => {
-    return gitService.stashCreate(opts);
-  });
-
-  ipcMain.handle(IPC.GIT_STASH_APPLY, async (_e, opts: StashApplyOptions) => {
-    return gitService.stashApply(opts);
-  });
-
-  ipcMain.handle(IPC.GIT_STASH_DROP, async (_e, repoPath: string, stashIndex: number) => {
-    return gitService.stashDrop(repoPath, stashIndex);
   });
 
   ipcMain.handle(IPC.EDITOR_OPEN, async (_e, target: EditorTarget, targetPath: string) => {

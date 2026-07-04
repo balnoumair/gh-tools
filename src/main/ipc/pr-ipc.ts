@@ -5,7 +5,6 @@ import { getAuthStatus } from '../services/auth';
 import {
   refreshPRs,
   getCachedPRs,
-  setPollInterval,
 } from '../services/github-poller';
 import { parseUnifiedDiff } from '../services/diff-parser';
 import { IPC } from '@shared/ipc-channels';
@@ -57,10 +56,6 @@ export function registerPrIpc(): void {
 
   ipcMain.handle(IPC.GITHUB_GET_AUTH_STATUS, async () => {
     return getAuthStatus();
-  });
-
-  ipcMain.handle(IPC.GITHUB_SET_POLL_INTERVAL, async (_event, minutes: number) => {
-    setPollInterval(minutes);
   });
 
   ipcMain.handle(

@@ -2,8 +2,10 @@
 
 ## Purpose
 
-Define the Electron shell, window modes, tray behavior, and renderer IPC boundary for gh-viewer. The application is a macOS-oriented menu bar app that opens a compact pull request popover by default and a larger Git Manager window on demand.
+Define the Electron shell for PR Pulse: app lifecycle, the menubar tray + popover, the desktop Review window, deep links, and the renderer IPC boundary. The application is a macOS-oriented menu bar app that opens a compact pull request popover from the tray and a full-size two-pane Review window ("Pulse") on demand.
+
 ## Requirements
+
 ### Requirement: Menu bar app lifecycle
 
 The system SHALL run as a tray/menu bar application and SHALL remain alive when windows are closed.
@@ -11,61 +13,102 @@ The system SHALL run as a tray/menu bar application and SHALL remain alive when 
 #### Scenario: App starts on macOS
 
 - **WHEN** the app starts on macOS
-- **THEN** the dock icon SHALL be hidden
+- **THEN** the dock icon SHALL be set from the Pulse `.icns` (PNG fallback) and then hidden
 - **AND** the popover window SHALL be created before the tray icon
-- **AND** the tray icon SHALL be available for toggling the popover
+- **AND** the tray icon SHALL be a template image so macOS recolors it for the menu bar
 
 #### Scenario: All windows are closed
 
 - **WHEN** all app windows are closed
-- **THEN** the app SHALL continue running
-- **AND** background polling MAY continue until app quit
+- **THEN** the app SHALL continue running in the menu bar
+- **AND** background polling SHALL stop only when the app quits
 
-### Requirement: Tray popover positioning
+#### Scenario: Second instance is launched
 
-The system SHALL show a frameless, fixed-size tray popover when the tray icon is clicked.
+- **WHEN** a second app instance starts
+- **THEN** the second instance SHALL quit immediately (single-instance lock)
+- **AND** any `gh-viewer://` deep links in its argv SHALL be handled by the first instance
 
-#### Scenario: User clicks hidden tray popover
+### Requirement: Tray icon behavior
+
+The tray icon SHALL toggle the popover on click and expose a context menu on right-click.
+
+#### Scenario: User clicks the tray icon while the popover is hidden
 
 - **WHEN** the user clicks the tray icon while the popover is hidden
-- **THEN** the app SHALL position the popover under the tray icon
+- **THEN** the app SHALL position the popover centered under the tray icon
 - **AND** the horizontal position SHALL be clamped inside the nearest display work area
 - **AND** the app SHALL show and focus the popover
 
-#### Scenario: User clicks visible tray popover
+#### Scenario: User clicks the tray icon while the popover is visible
 
 - **WHEN** the user clicks the tray icon while the popover is visible
 - **THEN** the app SHALL hide the popover
 
+#### Scenario: User right-clicks the tray icon
+
+- **WHEN** the user right-clicks the tray icon
+- **THEN** a context menu SHALL open with "Open Pulse" (opens the Review window) and "Quit PR Pulse"
+
+### Requirement: Popover window
+
+The system SHALL show a frameless, fixed-size popover window for the tray experience.
+
+#### Scenario: Popover window is created
+
+- **WHEN** the popover window is created
+- **THEN** it SHALL be 380×520, frameless, non-resizable, non-movable, and excluded from the taskbar
+- **AND** on macOS it SHALL be transparent with menu vibrancy
+- **AND** it SHALL load the renderer in `tray` mode
+
 #### Scenario: Popover loses focus
 
-- **WHEN** the tray popover blurs
+- **WHEN** the popover blurs
 - **THEN** the app SHALL hide the popover
 
-### Requirement: Full Git Manager window
+### Requirement: Review window
 
-The system SHALL provide a Git Manager window sized for the tiny-app layout.
+The system SHALL provide a single desktop Review window ("Pulse") for the two-pane review experience.
 
-#### Scenario: Full window is requested
+#### Scenario: Review window is requested
 
-- **WHEN** the renderer invokes the open-full-window command
-- **THEN** the app SHALL create a Git Manager window if one does not exist
-- **AND** SHALL show and focus the existing Git Manager window if it already exists
+- **WHEN** the Review window is opened (tray menu "Open Pulse" or a deep link)
+- **THEN** the app SHALL show the dock icon and apply the Pulse dock image
+- **AND** SHALL create the window if none exists, otherwise show and focus the existing window
 - **AND** SHALL load the renderer in `full` mode
 
-#### Scenario: Full window sizing
+#### Scenario: Review window sizing and chrome
 
-- **WHEN** the Git Manager window is created
-- **THEN** its content size SHALL be 380×680 by default
-- **AND** its minimum width SHALL be 380 and its minimum height SHALL be 480
-- **AND** it SHALL be resizable in height but its width SHALL be locked to 380
+- **WHEN** the Review window is created
+- **THEN** it SHALL be 1280×820 with a minimum size of 800×600
+- **AND** it SHALL be resizable, use the hidden-inset (traffic lights) title bar style, and use under-window vibrancy
 
-#### Scenario: Repo picker / launcher window
+#### Scenario: Review window is closed
 
-- **WHEN** no active repository is selected
-- **THEN** the renderer SHALL display a Raycast-style command-bar launcher (search input + recents list)
-- **AND** the Git Manager window SHALL widen to 920 × 580 while in launcher mode
-- **AND** the window SHALL return to the 380×680 tiny-app size after a repository becomes active
+- **WHEN** the Review window closes
+- **THEN** the dock icon SHALL be hidden again
+- **AND** the app SHALL keep running in the menu bar
+
+### Requirement: Repo deep links
+
+The system SHALL register the `gh-viewer://` protocol and open repositories in the Review window from `gh-viewer://repo?path=…&name=…` URLs.
+
+#### Scenario: Deep link arrives while the app is running
+
+- **WHEN** a `gh-viewer://repo` URL is received (open-url event or second-instance argv)
+- **THEN** the app SHALL parse the repo path and name (falling back to the path basename for the name)
+- **AND** SHALL record the repo in the shared recents file
+- **AND** SHALL open or focus the Review window and deliver the repo to the renderer over the open-repo IPC channel
+
+#### Scenario: Deep link arrives before the app is ready
+
+- **WHEN** a deep link is received before Electron's ready event
+- **THEN** the repo SHALL be queued and opened once the app is ready
+
+#### Scenario: Deep link URL is invalid
+
+- **WHEN** the URL has a different protocol or host, or is missing the `path` parameter
+- **THEN** the deep link SHALL be ignored
 
 ### Requirement: Mode-specific renderer boot
 
@@ -73,18 +116,14 @@ The renderer SHALL choose the active experience from the `mode` query parameter.
 
 #### Scenario: Renderer loads in tray mode
 
-- **WHEN** the renderer receives `mode=tray`
-- **THEN** it SHALL render the pull request tray experience
+- **WHEN** the renderer receives `mode=tray` or no mode
+- **THEN** it SHALL render the popover (PR Pulse tray) experience
 
 #### Scenario: Renderer loads in full mode
 
 - **WHEN** the renderer receives `mode=full`
-- **THEN** it SHALL render the Git Manager experience
-
-#### Scenario: Renderer mode is absent
-
-- **WHEN** no renderer mode is provided
-- **THEN** the renderer SHALL default to tray mode
+- **THEN** it SHALL render the Review experience
+- **AND** SHALL treat `repoPath`/`repoName` query parameters, when present, as an initial repository to record in recents
 
 ### Requirement: Secure preload API boundary
 
@@ -92,11 +131,10 @@ The system SHALL expose renderer capabilities through a context-isolated preload
 
 #### Scenario: Renderer calls main-process behavior
 
-- **WHEN** renderer code needs GitHub, app, or Git functionality
+- **WHEN** renderer code needs GitHub, app, Git, settings, or editor functionality
 - **THEN** it SHALL use `window.electronAPI`
 - **AND** the preload SHALL invoke named IPC channels
-- **AND** Node integration SHALL remain disabled in renderer windows
-- **AND** context isolation SHALL remain enabled in renderer windows
+- **AND** Node integration SHALL remain disabled and context isolation enabled in all renderer windows
 
 ### Requirement: External URL opening
 
@@ -106,4 +144,3 @@ The system SHALL open external GitHub or web URLs through the Electron shell.
 
 - **WHEN** the renderer invokes the open-external command with a URL
 - **THEN** the main process SHALL pass the URL to Electron shell external opening
-

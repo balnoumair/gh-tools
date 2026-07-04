@@ -10,11 +10,6 @@ import type {
   GitOperationResult,
   EditorTarget,
   EditorLaunchResult,
-  MergeOptions,
-  PushOptions,
-  UpdateOptions,
-  StashCreateOptions,
-  StashApplyOptions,
   WorktreeCreateOptions,
   WorktreeRemoveOptions,
   WorktreeCommitOptions,
@@ -31,8 +26,6 @@ const api = {
     ipcRenderer.invoke(IPC.GITHUB_FORCE_REFRESH),
   getAuthStatus: (): Promise<AuthStatus> =>
     ipcRenderer.invoke(IPC.GITHUB_GET_AUTH_STATUS),
-  setPollInterval: (minutes: number): Promise<void> =>
-    ipcRenderer.invoke(IPC.GITHUB_SET_POLL_INTERVAL, minutes),
 
   // Push events
   onPRsUpdated: (callback: (prs: PullRequest[]) => void): (() => void) => {
@@ -51,8 +44,6 @@ const api = {
   },
   openExternal: (url: string): Promise<void> =>
     ipcRenderer.invoke(IPC.APP_OPEN_EXTERNAL, url),
-  setWindowSize: (width: number, height: number): Promise<void> =>
-    ipcRenderer.invoke(IPC.APP_SET_WINDOW_SIZE, width, height),
 
   // Git management
   gitLoadRecents: (
@@ -74,26 +65,6 @@ const api = {
     ipcRenderer.invoke(IPC.GIT_REMOVE_WORKTREE, opts),
   gitCommitWorktree: (opts: WorktreeCommitOptions): Promise<GitOperationResult> =>
     ipcRenderer.invoke(IPC.GIT_COMMIT_WORKTREE, opts),
-  gitCheckoutBranch: (repoPath: string, branch: string): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_CHECKOUT_BRANCH, repoPath, branch),
-  gitCreateBranch: (repoPath: string, name: string, startPoint?: string): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_CREATE_BRANCH, repoPath, name, startPoint),
-  gitDeleteBranch: (repoPath: string, branch: string, force?: boolean): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_DELETE_BRANCH, repoPath, branch, force),
-  gitMerge: (opts: MergeOptions): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_MERGE, opts),
-  gitPush: (opts: PushOptions): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_PUSH, opts),
-  gitFetch: (repoPath: string, remote?: string): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_FETCH, repoPath, remote),
-  gitPull: (opts: UpdateOptions): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_PULL, opts),
-  gitStashCreate: (opts: StashCreateOptions): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_STASH_CREATE, opts),
-  gitStashApply: (opts: StashApplyOptions): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_STASH_APPLY, opts),
-  gitStashDrop: (repoPath: string, stashIndex: number): Promise<GitOperationResult> =>
-    ipcRenderer.invoke(IPC.GIT_STASH_DROP, repoPath, stashIndex),
 
   // Editor launchers
   openInEditor: (target: EditorTarget, path: string): Promise<EditorLaunchResult> =>

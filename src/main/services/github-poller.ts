@@ -32,10 +32,6 @@ export function setOnPRsUpdated(callback: (prs: PullRequest[]) => void): void {
   onPRsUpdated = callback;
 }
 
-export function setPollInterval(minutes: number): void {
-  setPollIntervalMs(Math.max(1, Math.min(60, minutes)) * 60 * 1000);
-}
-
 export async function startPolling(): Promise<void> {
   if (!pollingEnabled) return;
   await refreshPRs();

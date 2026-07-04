@@ -1,39 +1,50 @@
-# raycast-repo-launcher Specification
+# Raycast Repo Launcher Specification
 
 ## Purpose
-TBD - created by archiving change add-raycast-extension. Update Purpose after archive.
+
+Define the Raycast "Open Repository" command: a searchable list of recent local repositories that pushes into the per-repo workspace view and shares its recents with the Electron app.
+
 ## Requirements
+
 ### Requirement: Repository launcher command
 
-The Raycast extension SHALL expose an "Open Repository" command that lists recent repositories and supports search-driven filtering.
+The Raycast extension SHALL expose an "Open Repository" command that lists recent repositories with live git metadata.
 
 #### Scenario: User invokes Open Repository
 
 - **WHEN** the user runs the "Open Repository" Raycast command
-- **THEN** the extension SHALL render a list of recent repositories sorted by most-recent-first
-- **AND** each row SHALL show repo name, monospace path, current branch, branches count, and a dirty marker when the working copy has uncommitted changes
-- **AND** typing in the search field SHALL filter the list by name or path substring (case-insensitive)
+- **THEN** the extension SHALL render the recents list, most-recent-first
+- **AND** each row SHALL show the repo name, its path as subtitle, and accessories: the current branch as a tag, the local branch count, a "dirty" tag when the working copy has uncommitted changes, and a "missing" tag when the repo cannot be read
+- **AND** typing in the search field SHALL filter rows by name or path
+- **AND** with no recents an empty view SHALL prompt to add a repository
 
-#### Scenario: Recents are persisted
+#### Scenario: Default action
 
-- **WHEN** the user opens a repository through the launcher
-- **THEN** that repository SHALL be stored in the Raycast extension's `LocalStorage`
-- **AND** the recents list SHALL retain at most 20 entries
-- **AND** opening a repository already in recents SHALL move it to the front rather than duplicate it
+- **WHEN** the user presses ⏎ on a repository row
+- **THEN** the extension SHALL push the repo workspace view for that repository
 
-### Requirement: Per-result action panel
+#### Scenario: Row action panel
 
-Each repository row SHALL surface a ⌘K action panel grouped into "Open in" (editors) and "Workspace" (jump to per-repo view).
+- **WHEN** the user opens ⌘K on a repository row
+- **THEN** the panel SHALL offer: Open Workspace (default), "Open in gh-viewer" (⌘G, App section), "Add Repository…" (⌘N, pushes a folder form), and destructive "Remove from Recents" (⌃X)
 
-#### Scenario: User opens an action panel
+#### Scenario: Open in gh-viewer
 
-- **WHEN** the user presses `⌘K` on a row
-- **THEN** the panel SHALL show, in order: "Open in Cursor" (default action, primary), "Open in Claude Code", "Open in Codex", "Open in Zed", "Open in Terminal", "Reveal in Finder", "Open Workspace"
-- **AND** "Open Workspace" SHALL push the per-repo workspace command for the selected repository
+- **WHEN** the user picks "Open in gh-viewer"
+- **THEN** the extension SHALL open the `gh-viewer://repo?path=…&name=…` deep link
+- **AND** on failure SHALL show a failure toast explaining that gh-viewer must be installed and run once to register the URL scheme
 
-#### Scenario: Editor launch fails
+### Requirement: Shared recents storage
 
-- **WHEN** the user picks "Open in <editor>" and the launch fails — for PATH-based targets (Cursor, Zed, Codex via `codex app`) the binary cannot be resolved on PATH; for URL-scheme targets (Claude Code via `claude://code/new?folder=…`) the registered handler app (`Claude.app`) is missing or `open` returns non-zero
-- **THEN** the extension SHALL show a Raycast toast with a non-success style whose message identifies the target and the failure mode (e.g. "Cursor CLI not found on PATH", "Claude.app not installed")
-- **AND** SHALL NOT throw an unhandled error
+The launcher SHALL persist recents in the file shared with the Electron app: `~/Library/Application Support/gh-viewer/recents.json` (version 1, at most 20 entries).
 
+#### Scenario: Recents are recorded
+
+- **WHEN** a repository is added or its workspace is opened
+- **THEN** the repo SHALL be written to the shared file with the current timestamp
+- **AND** entries SHALL be deduplicated by resolved path, sorted most-recent-first, and capped at 20
+
+#### Scenario: Legacy recents are migrated
+
+- **WHEN** the shared file is empty but recents exist in the extension's legacy Raycast `LocalStorage`
+- **THEN** the legacy entries SHALL be migrated into the shared file once and removed from `LocalStorage`

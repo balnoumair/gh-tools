@@ -100,40 +100,6 @@ export interface WorktreeCommitOptions {
   alsoPush?: boolean;
 }
 
-export interface MergeOptions {
-  repoPath: string;
-  sourceBranch: string;
-  targetBranch: string;
-  noFastForward?: boolean;
-}
-
-export interface PushOptions {
-  repoPath: string;
-  branch?: string;
-  remote?: string;
-  skipPrePushHooks?: boolean;
-  setUpstream?: boolean;
-}
-
-export interface UpdateOptions {
-  repoPath: string;
-  remote?: string;
-  strategy: 'merge' | 'rebase';
-  branch?: string;
-}
-
-export interface StashCreateOptions {
-  repoPath: string;
-  message?: string;
-  includeUntracked?: boolean;
-}
-
-export interface StashApplyOptions {
-  repoPath: string;
-  stashIndex: number;
-  drop?: boolean;
-}
-
 // --- Diff types ---
 
 export interface DiffLine {

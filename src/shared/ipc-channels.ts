@@ -4,12 +4,10 @@ export const IPC = {
   GITHUB_FORCE_REFRESH: 'github:force-refresh',
   GITHUB_PRS_UPDATED: 'github:prs-updated',
   GITHUB_GET_AUTH_STATUS: 'github:get-auth-status',
-  GITHUB_SET_POLL_INTERVAL: 'github:set-poll-interval',
 
   // App
   APP_OPEN_REPO: 'app:open-repo',
   APP_OPEN_EXTERNAL: 'app:open-external',
-  APP_SET_WINDOW_SIZE: 'app:set-window-size',
 
   // Git management
   GIT_LOAD_RECENTS: 'git:load-recents',
@@ -21,16 +19,6 @@ export const IPC = {
   GIT_CREATE_WORKTREE: 'git:create-worktree',
   GIT_REMOVE_WORKTREE: 'git:remove-worktree',
   GIT_COMMIT_WORKTREE: 'git:commit-worktree',
-  GIT_CHECKOUT_BRANCH: 'git:checkout-branch',
-  GIT_CREATE_BRANCH: 'git:create-branch',
-  GIT_DELETE_BRANCH: 'git:delete-branch',
-  GIT_MERGE: 'git:merge',
-  GIT_PUSH: 'git:push',
-  GIT_FETCH: 'git:fetch',
-  GIT_PULL: 'git:pull',
-  GIT_STASH_CREATE: 'git:stash-create',
-  GIT_STASH_APPLY: 'git:stash-apply',
-  GIT_STASH_DROP: 'git:stash-drop',
 
   // Editor launchers
   EDITOR_OPEN: 'editor:open',

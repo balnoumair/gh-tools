@@ -164,7 +164,7 @@ describe('github-poller', () => {
     expect(fallback.map((pr) => pr.id)).toEqual([7]);
   });
 
-  it('clamps poll interval boundaries', async () => {
+  it('clamps the poll interval to a 30-second floor', async () => {
     execFileAsyncMock.mockResolvedValue(gqlResponse({}));
 
     const intervalFn = vi.fn(() => 123 as unknown as ReturnType<typeof setInterval>);
@@ -173,18 +173,18 @@ describe('github-poller', () => {
     vi.stubGlobal('clearInterval', clearIntervalFn);
     const poller = await import('../src/main/services/github-poller');
 
-    poller.setPollInterval(0);
+    poller.setPollIntervalMs(1_000);
     await poller.startPolling();
     poller.stopPolling();
 
-    poller.setPollInterval(100);
+    poller.setPollIntervalMs(15 * 60_000);
     await poller.startPolling();
     poller.stopPolling();
 
     expect(intervalFn).toHaveBeenCalled();
     const setIntervalDelays = intervalFn.mock.calls.map((call) => call[1] as number);
-    expect(setIntervalDelays).toContain(60_000);
-    expect(setIntervalDelays).toContain(3_600_000);
+    expect(setIntervalDelays).toContain(30_000);
+    expect(setIntervalDelays).toContain(15 * 60_000);
     expect(clearIntervalFn).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });

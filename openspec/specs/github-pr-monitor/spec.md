@@ -2,95 +2,70 @@
 
 ## Purpose
 
-Define authentication, polling, notification, and tray-list behavior for monitoring GitHub pull requests that are relevant to the current user.
-## Requirements
-### Requirement: GitHub authentication sources
+Define authentication, polling, notification, and popover-list behavior for monitoring GitHub pull requests that are relevant to the current user. All GitHub access goes through the `gh` CLI — no direct HTTP calls and no stored tokens.
 
-The system SHALL authenticate GitHub API requests by preferring the GitHub CLI token and falling back to an encrypted manually stored token.
+## Requirements
+
+### Requirement: GitHub CLI authentication
+
+The system SHALL authenticate exclusively through the GitHub CLI.
 
 #### Scenario: GitHub CLI is authenticated
 
-- **WHEN** a GitHub token is available from `gh auth token`
-- **THEN** the system SHALL use that token for API access
-- **AND** SHALL set the auth source to `gh-cli`
-- **AND** SHALL attempt to fetch the username with `gh api user --jq .login`
+- **WHEN** a token is available from `gh auth token`
+- **THEN** the system SHALL report `authenticated: true` with source `gh-cli`
+- **AND** SHALL fetch the username with `gh api user --jq .login`
 - **AND** SHALL cache the token and username for subsequent calls
 
 #### Scenario: GitHub CLI token is unavailable
 
 - **WHEN** no GitHub CLI token can be obtained
-- **THEN** the system SHALL attempt to load a manually stored token from the app user data directory
-- **AND** SHALL decrypt the token with Electron safeStorage
-- **AND** SHALL set the auth source to `manual` if the token is available
-
-#### Scenario: No token is available
-
-- **WHEN** neither GitHub CLI nor stored manual token authentication succeeds
 - **THEN** the auth status SHALL report `authenticated: false`
-- **AND** the tray SHALL show the authentication prompt
-
-### Requirement: Manual token storage
-
-The system SHALL persist manually entered GitHub tokens using Electron safeStorage.
-
-#### Scenario: User submits a personal access token
-
-- **WHEN** the user enters a non-empty token in the authentication prompt
-- **THEN** the main process SHALL require safeStorage encryption availability
-- **AND** SHALL encrypt the token
-- **AND** SHALL write it to `.gh-token` under the app user data directory
-- **AND** SHALL update the auth status to authenticated with source `manual`
-- **AND** SHALL start pull request polling
+- **AND** polling SHALL not start
+- **AND** the popover SHALL show a "Connect GitHub" prompt telling the user to run `gh auth login` and retry, noting the required `repo` + `read:org` scopes
 
 ### Requirement: Pull request polling
 
-The system SHALL poll GitHub for open pull requests relevant to the authenticated user.
+The system SHALL poll GitHub for open pull requests relevant to the authenticated user, at the interval configured in the notifier settings.
 
 #### Scenario: Polling starts
 
-- **WHEN** polling starts
+- **WHEN** the app is ready and a GitHub CLI token exists
 - **THEN** the system SHALL immediately refresh pull requests
 - **AND** SHALL continue refreshing on the configured interval
 
-#### Scenario: Poll interval changes
+#### Scenario: Poll interval setting changes
 
-- **WHEN** the user sets a poll interval in minutes
-- **THEN** the system SHALL clamp the interval to the inclusive range from 1 to 60 minutes
-- **AND** SHALL restart active polling with the new interval
+- **WHEN** the notifier interval setting changes (`30s`, `1m`, `5m`, `15m`, `30m`)
+- **THEN** active polling SHALL restart with the new interval
+- **AND** intervals SHALL never be shorter than 30 seconds
+
+#### Scenario: Manual interval
+
+- **WHEN** the notifier interval is set to `manual`
+- **THEN** background polling SHALL stop
+- **AND** pull requests SHALL refresh only on explicit user refresh
 
 ### Requirement: Relevant pull request discovery
 
-The system SHALL discover pull requests where the user is requested for review, mentioned, assigned, or is the author.
-
-#### Scenario: Refresh fetches GitHub search results
-
-- **WHEN** the system refreshes pull requests
-- **THEN** it SHALL query open pull requests for `review-requested:@me`
-- **AND** SHALL query open pull requests for `mentions:@me`
-- **AND** SHALL query open pull requests for `assignee:@me`
-- **AND** SHALL query open pull requests for `author:@me`
+The system SHALL discover pull requests in a single `gh api graphql` request combining four search queries: `review-requested:@me` (first 50), `mentions:@me` (first 30), `assignee:@me` (first 30), and `author:@me` (first 50), all restricted to open PRs.
 
 #### Scenario: Pull requests overlap across queries
 
 - **WHEN** the same pull request appears in more than one query result
-- **THEN** the system SHALL keep a single pull request entry keyed by GitHub issue id
-- **AND** SHALL keep the first mention type encountered by the query order
+- **THEN** the system SHALL keep a single entry keyed by the PR's database id
+- **AND** SHALL assign the mention type of the first query that returned it, in the order review_requested → mentioned → assigned → authored
 
 #### Scenario: Pull request list is prepared
 
 - **WHEN** query results have been merged
 - **THEN** the system SHALL sort pull requests by `updatedAt` descending
-- **AND** SHALL include repository name, PR number, title, URL, author, draft state, labels, and mention type
+- **AND** each entry SHALL include repository full name, PR number, title, URL, head branch name, author login and avatar URL, CI status, updated time, and mention type
 
-### Requirement: ETag use for review-requested query
+#### Scenario: CI status is derived
 
-The system SHALL reuse the latest GitHub ETag for the review-requested search query.
-
-#### Scenario: Review-requested response includes ETag
-
-- **WHEN** GitHub returns an ETag header for the review-requested search response
-- **THEN** the system SHALL store that ETag
-- **AND** SHALL send it as `If-None-Match` on later review-requested searches
+- **WHEN** the PR's last commit has a status check rollup
+- **THEN** `SUCCESS` SHALL map to `success`; `FAILURE`/`ERROR` to `failure`; `PENDING`/`EXPECTED` to `pending`; anything else (including no rollup) to `unknown`
 
 ### Requirement: Pull request refresh resilience
 
@@ -98,81 +73,85 @@ The system SHALL preserve the latest successful pull request list when a refresh
 
 #### Scenario: GitHub refresh fails
 
-- **WHEN** an authenticated refresh throws an error
+- **WHEN** a refresh throws an error (gh failure, GraphQL errors, or no data)
 - **THEN** the system SHALL return the cached pull request list
 - **AND** SHALL not clear previously displayed pull requests
 
 ### Requirement: New pull request notifications
 
-The system SHALL notify the user only for pull requests not seen in a prior non-empty refresh.
+The system SHALL show a native notification for pull requests not seen in a prior non-empty refresh, filtered by the notifier settings.
 
 #### Scenario: New pull request appears after initial refresh
 
-- **WHEN** a refresh returns a pull request id that was absent from the previous id set
-- **AND** the previous id set was not empty
-- **THEN** the system SHALL show a native notification
-- **AND** the notification SHALL include the pull request number, repository, author, and title
+- **WHEN** a refresh returns a PR id absent from the previous non-empty id set
+- **THEN** the system SHALL show a native notification titled by mention type ("Review requested", "You were mentioned", "Assigned to you")
+- **AND** the subtitle SHALL be `<repo short name> · #<number>` and the body `<author> · <title>`
+- **AND** the notification SHALL be silent unless the sound setting is enabled
 
-#### Scenario: User clicks notification
+#### Scenario: Notification is filtered by settings
+
+- **WHEN** the PR's repository is muted or hidden in the notifier settings, or the per-type toggle (review / assigned / mentions) is off
+- **THEN** no notification SHALL be shown
+
+#### Scenario: Authored pull requests
+
+- **WHEN** the new PR's mention type is `authored`
+- **THEN** no notification SHALL be shown
+
+#### Scenario: User clicks a notification
 
 - **WHEN** the user clicks a pull request notification
 - **THEN** the app SHALL open the pull request URL externally
 - **AND** SHALL release the notification reference
 
-### Requirement: Tray pull request list
+### Requirement: Popover pull request list
 
-The tray experience SHALL display authentication state, the filtered pull request list, refresh state, and empty/error states. The popover SHALL render only pull requests where the user is requested for review or where the user is the author; pull requests where the user is only mentioned or assigned SHALL NOT appear in the popover. Pull requests SHALL be ordered with all `review_requested` entries first, followed by all `authored` entries; within each group entries SHALL retain the order produced by the poller.
+The popover SHALL display the pull request list grouped by repository, with filter tabs, and SHALL exclude repositories hidden in the notifier settings.
 
 #### Scenario: User is unauthenticated
 
 - **WHEN** auth status is unauthenticated
-- **THEN** the tray SHALL show a GitHub connection prompt
-- **AND** SHALL indicate that users may authenticate with `gh auth login` or a personal access token
+- **THEN** the popover SHALL show the Connect GitHub prompt instead of the list
 
-#### Scenario: Pull requests are available
+#### Scenario: Header
 
-- **WHEN** the tray has pull requests with mention type `review_requested` or `authored`
-- **THEN** the tray SHALL render each visible pull request as a row with the author avatar, repository short name, PR number, title, a relationship pill ("Review requested" or "Your PRs"), and a CI status dot pinned to a fixed-width slot at the row's right edge
-- **AND** the tray SHALL NOT render a relative-age timestamp on the row
+- **WHEN** the popover is visible
+- **THEN** the header SHALL show a PR glyph, the "Pull requests" label, the count of listed PRs (after hidden-repo filtering), and a refresh button
+
+#### Scenario: Filter tabs
+
+- **WHEN** the list renders
+- **THEN** tabs "All", "Review", and "Yours" SHALL be shown with their counts
+- **AND** "Review" SHALL show only `review_requested` PRs, "Yours" only `authored` PRs, and "All" every listed PR (including mentioned and assigned)
+
+#### Scenario: Repository groups and rows
+
+- **WHEN** pull requests are listed
+- **THEN** they SHALL be grouped by repository short name in the order produced by the poller, each group headed by a monogram, the repo name, and the group count
+- **AND** each row SHALL show a CI status dot (green success / red failure / yellow pending / neutral unknown), the PR number, a two-line-clamped title, a colored mention-type label, the author login, and a relative age
 - **AND** clicking a row SHALL open the pull request URL externally
 
-#### Scenario: Pull requests are filtered out
+#### Scenario: Hidden repositories
 
-- **WHEN** the underlying pull request list contains entries whose mention type is `mentioned` or `assigned`
-- **THEN** those entries SHALL NOT be rendered in the tray popover
-- **AND** the tray header count SHALL reflect only the rendered (review_requested + authored) total
+- **WHEN** a repository is flagged hidden in the notifier settings (matched by `owner/repo`, with legacy short-name entries also honored)
+- **THEN** its PRs SHALL NOT appear in the popover and SHALL NOT count toward the header total
 
-#### Scenario: Pull request list is empty after filtering
+#### Scenario: List is empty after filtering
 
-- **WHEN** no pull requests with mention type `review_requested` or `authored` are available
-- **THEN** the tray SHALL show an all-caught-up empty state
+- **WHEN** no pull requests remain
+- **THEN** the popover SHALL show an all-caught-up empty state
 
 #### Scenario: Refresh fails in the renderer store
 
 - **WHEN** fetching or refreshing pull requests fails
-- **THEN** the tray SHALL show an error state
-- **AND** SHALL offer a retry action that forces a refresh
+- **THEN** the popover SHALL show an error state with a retry action that forces a refresh
 
-#### Scenario: CI status dot alignment
+### Requirement: Push updates to the popover
 
-- **WHEN** a row is rendered with a CI status of `success`, `failure`, `pending`, or `unknown`
-- **THEN** the dot SHALL occupy a fixed 8px slot at the right edge of the row
-- **AND** the dot's vertical position SHALL sit on the text baseline so the dot does not displace surrounding text
-
-#### Scenario: Tray header chrome
-
-- **WHEN** the tray popover is visible
-- **THEN** the header SHALL show a branch glyph, the "Pull requests" label, the visible count, and a single refresh affordance
-- **AND** the header SHALL NOT include an "Open Git Manager" external button
-- **AND** the popover SHALL NOT render a footer with open count or last-refreshed time
-
-### Requirement: Push updates to tray renderer
-
-The main process SHALL push refreshed pull request lists to the tray renderer.
+The main process SHALL push refreshed pull request lists to the popover renderer.
 
 #### Scenario: Poller receives updated pull requests
 
 - **WHEN** the poller refreshes pull requests
-- **THEN** the main process SHALL send the updated list over the pull-request-updated IPC channel if the popover exists
-- **AND** the tray store SHALL update its pull request list and last-refreshed timestamp
-
+- **THEN** the main process SHALL send the updated list over the prs-updated IPC channel if the popover exists
+- **AND** the popover store SHALL replace its pull request list
