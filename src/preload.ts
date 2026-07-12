@@ -78,7 +78,7 @@ const api = {
   getWorktreeDiff: (worktreePath: string): Promise<WorktreeDiffResult> =>
     ipcRenderer.invoke(IPC.GIT_GET_WORKTREE_DIFF, worktreePath),
 
-  // Settings (~/.gh-tools)
+  // Settings (~/.gh-tools/settings.json)
   settingsGet: (): Promise<import('@shared/settings').AppSettings> =>
     ipcRenderer.invoke(IPC.SETTINGS_GET),
   settingsSet: (patch: Partial<import('@shared/settings').AppSettings>): Promise<import('@shared/settings').AppSettings> =>

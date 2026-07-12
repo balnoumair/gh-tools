@@ -78,16 +78,16 @@ export function getCachedPRs(): PullRequest[] {
 
 const PR_QUERY = `
 query {
-  reviewRequested: search(query: "is:open is:pr review-requested:@me", type: ISSUE, first: 50) {
+  reviewRequested: search(query: "is:open is:pr review-requested:@me archived:false", type: ISSUE, first: 50) {
     nodes { ... on PullRequest { ...prFields } }
   }
-  mentioned: search(query: "is:open is:pr mentions:@me", type: ISSUE, first: 30) {
+  mentioned: search(query: "is:open is:pr mentions:@me archived:false", type: ISSUE, first: 30) {
     nodes { ... on PullRequest { ...prFields } }
   }
-  assigned: search(query: "is:open is:pr assignee:@me", type: ISSUE, first: 30) {
+  assigned: search(query: "is:open is:pr assignee:@me archived:false", type: ISSUE, first: 30) {
     nodes { ... on PullRequest { ...prFields } }
   }
-  authored: search(query: "is:open is:pr author:@me", type: ISSUE, first: 50) {
+  authored: search(query: "is:open is:pr author:@me archived:false", type: ISSUE, first: 50) {
     nodes { ... on PullRequest { ...prFields } }
   }
 }

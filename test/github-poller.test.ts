@@ -149,6 +149,19 @@ describe('github-poller', () => {
     expect(showPRNotificationMock.mock.calls[0][0].id).toBe(2);
   });
 
+  it('requests archived:false in each search query', async () => {
+    execFileAsyncMock.mockResolvedValueOnce(gqlResponse({}));
+
+    const poller = await import('../src/main/services/github-poller');
+    await poller.refreshPRs();
+
+    const queryArg = execFileAsyncMock.mock.calls[0][1].find(
+      (arg: string) => typeof arg === 'string' && arg.startsWith('query='),
+    ) as string;
+    expect(queryArg).toContain('archived:false');
+    expect((queryArg.match(/archived:false/g) ?? []).length).toBe(4);
+  });
+
   it('returns cached PRs when fetch fails', async () => {
     execFileAsyncMock
       .mockResolvedValueOnce(
