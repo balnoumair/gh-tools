@@ -3,7 +3,7 @@ import { IPC } from '@shared/ipc-channels';
 import type { AppSettings } from '@shared/settings';
 import { getSettings, loadSettings, saveSettings } from '../services/settings-store';
 
-/** Registers IPC handlers for reading and writing ~/.gh-tools settings. */
+/** Registers IPC handlers for reading and writing ~/.gh-tools/settings.json. */
 export function registerSettingsIpc(): void {
   ipcMain.handle(IPC.SETTINGS_GET, async () => {
     await loadSettings();

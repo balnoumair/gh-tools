@@ -1,4 +1,5 @@
-export const SETTINGS_FILE_NAME = '.gh-tools';
+export const SETTINGS_DIR_NAME = '.gh-tools';
+export const SETTINGS_FILE_NAME = 'settings.json';
 
 export type PollInterval = '30s' | '1m' | '5m' | '15m' | '30m' | 'manual';
 
