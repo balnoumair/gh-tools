@@ -140,6 +140,7 @@ export function WtDetail({
   const [menuOpen, setMenuOpen] = useState(false);
   const [composer, setComposer] = useState<'branch' | 'worktree' | null>(null);
   const [newName, setNewName] = useState('');
+  const [editorError, setEditorError] = useState<string | null>(null);
   const editorPrefs = useSettingsStore((state) => state.settings.review.editors);
   const visibleEditors = useMemo(
     () => EDITORS.filter((ed) => editorPrefs[ed.id]),
@@ -149,6 +150,7 @@ export function WtDetail({
   const folderName = worktree.path.split('/').pop() ?? '';
 
   useEffect(() => {
+    setEditorError(null);
     const cached = useDiffCacheStore.getState().getWorktreeDiff(worktree.path);
     if (cached) {
       setDiff(cached);
@@ -184,8 +186,14 @@ export function WtDetail({
     else if (committedCount > 0) setDiffTab('committed');
   }, [worktree.path, uncommittedCount, committedCount]);
 
-  const handleEditor = (id: EditorTarget) => {
-    window.electronAPI.openInEditor(id, worktree.path).catch(() => {});
+  const handleEditor = async (id: EditorTarget) => {
+    setEditorError(null);
+    try {
+      const result = await window.electronAPI.openInEditor(id, worktree.path);
+      if (!result.success) setEditorError(result.message);
+    } catch (error) {
+      setEditorError(error instanceof Error ? error.message : `Failed to open ${id}`);
+    }
   };
 
   const submitComposer = () => {
@@ -307,6 +315,18 @@ export function WtDetail({
               </button>
             ))}
           </div>
+
+          {editorError && (
+            <span
+              role="alert"
+              style={{
+                color: '#e98b8b', fontFamily: 'var(--gh-font-mono, monospace)',
+                fontSize: 11, lineHeight: 1.3,
+              }}
+            >
+              {editorError}
+            </span>
+          )}
 
           <span style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.05)', margin: '0 2px' }} />
 
