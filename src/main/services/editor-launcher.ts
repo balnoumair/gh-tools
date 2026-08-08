@@ -6,9 +6,8 @@ import type { EditorLaunchResult, EditorTarget } from '@shared/types';
 
 const execFileAsync = promisify(execFile);
 
-const CLI_TARGETS: Record<Exclude<EditorTarget, 'terminal' | 'finder'>, string> = {
+const CLI_TARGETS: Record<Exclude<EditorTarget, 'claude' | 'terminal' | 'finder'>, string> = {
   cursor: 'cursor',
-  claude: 'claude',
   codex: 'codex',
   zed: 'zed',
 };
@@ -17,6 +16,8 @@ function targetLabel(target: EditorTarget): string {
   switch (target) {
     case 'claude':
       return 'Claude Code';
+    case 'codex':
+      return 'Codex';
     case 'terminal':
       return 'Terminal';
     case 'finder':
@@ -105,6 +106,28 @@ export async function openInEditor(
     return { ...result, message: 'Revealed in Finder' };
   }
 
+  if (target === 'claude') {
+    if (process.platform !== 'darwin') {
+      return { success: false, message: 'Claude launcher is only supported on macOS' };
+    }
+    if (!(await commandExists('open'))) {
+      return { success: false, message: 'open CLI not found on PATH' };
+    }
+
+    // Internal Claude Desktop route. Keep this aligned with the Raycast launcher
+    // and openspec/changes/archive/2026-05-09-add-raycast-extension/design.md.
+    const url = `claude://code/new?folder=${encodeURIComponent(targetPath)}`;
+    try {
+      await execFileAsync('open', [url], { env: process.env });
+      return { success: true, message: 'Opened in Claude Code' };
+    } catch {
+      return {
+        success: false,
+        message: 'Claude.app is not installed or not registered with macOS',
+      };
+    }
+  }
+
   const command = CLI_TARGETS[target];
   if (!(await commandExists(command))) {
     return {
@@ -113,6 +136,7 @@ export async function openInEditor(
     };
   }
 
-  const result = spawnDetached(command, [targetPath]);
+  const args = target === 'codex' ? ['app', targetPath] : [targetPath];
+  const result = spawnDetached(command, args);
   return { ...result, message: `Opened in ${targetLabel(target)}` };
 }
